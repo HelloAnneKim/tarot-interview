@@ -119,8 +119,17 @@ class TarotDeck:
         self.ratings = []
         self.username = username
         
-        # same username -> same number -> same shuffle, every run
+        # same username -> same number -> same shuffle for each run
         seed = int(sha256(username.encode()).hexdigest(), 16)
+        # I needed AI help with this line. How it works, inside out:
+		#   username.encode()  -> the username as bytes (sha256 only takes bytes)
+		#   sha256(...)        -> hashes the bytes into a fingerprint
+		#   .hexdigest()       -> writes that fingerprint as hex text, e.g. "30f2...e9c1"
+		#   int(..., 16)       -> reads the hex text as a base-16 number
+		# Result: one big number that's always the same for the same username,
+		# which seeds the shuffle. (Python's built-in hash() changes every run, so it can't be used.)
+		# This was my way of encoding destiny ^_^;
+
         rng = Random(seed) #random number generator
         rng.shuffle(self.cards)
         for card in self.cards:
@@ -231,7 +240,6 @@ def one_player():
 
 def two_player():
     """adds randomness from a second player"""
-    # 
     raise NotImplementedError
 
 # Play
