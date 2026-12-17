@@ -5,7 +5,7 @@
 # Create a tarot deck class that holds 78 tarot cards seeded with generic definitions
 # Uniqueness of the deck is instantiated by a hash of the owner's username or a markdown
 # Daily drawing - each deck has memory of its daily drawing based on username seeding and date... because DESTINY
-# Celtic Cross - a 10 card drawing preceeded by a shuffle
+# Celtic Cross - a 10 card drawing preceded by a shuffle
 # Updating Cards - user can append notes to each card definition
 # Power - after each drawing, a user rates the power of the drawing from 1 to 10 inclusive.  The power of the deck is an average of its drawings
 # Save - a markdown file can be written and referenced to maintain memory of decks history
@@ -16,7 +16,7 @@
 ## Daily drawing function
 ## Deck Power
 
-# Working: daily card, Three Card, Celtic Cross. TODO: notes, power, save/load, 2-player.
+# Working: daily card, Three Card, Celtic Cross. Power ratings. TODO: notes, save/load, 2-player.
 
 
 from random import Random
@@ -122,13 +122,13 @@ class TarotDeck:
         # same username -> same number -> same shuffle for each run
         seed = int(sha256(username.encode()).hexdigest(), 16)
         # I needed AI help with this line. How it works, inside out:
-		#   username.encode()  -> the username as bytes (sha256 only takes bytes)
-		#   sha256(...)        -> hashes the bytes into a fingerprint
-		#   .hexdigest()       -> writes that fingerprint as hex text, e.g. "30f2...e9c1"
-		#   int(..., 16)       -> reads the hex text as a base-16 number
-		# Result: one big number that's always the same for the same username,
-		# which seeds the shuffle. (Python's built-in hash() changes every run, so it can't be used.)
-		# This was my way of encoding destiny ^_^;
+        #   username.encode()  -> the username as bytes (sha256 only takes bytes)
+        #   sha256(...)        -> hashes the bytes into a fingerprint
+        #   .hexdigest()       -> writes that fingerprint as hex text, e.g. "30f2...e9c1"
+        #   int(..., 16)       -> reads the hex text as a base-16 number
+        # Result: one big number that's always the same for the same username,
+        # which seeds the shuffle. (Python's built-in hash() changes every run, so it can't be used.)
+        # This was my way of encoding destiny ^_^;
 
         rng = Random(seed) #random number generator
         rng.shuffle(self.cards)
@@ -150,13 +150,17 @@ class TarotDeck:
         """Add a note to a card's definition (card.notes)."""
         raise NotImplementedError
 
-    def update_power(self, power):
-        """Save a 1-10 rating for the latest drawing."""
-        raise NotImplementedError
+    def update_power(self, rating):
+        """Save a 1-10 rating for the latest drawing.
+        The menu (ask_rating) checks the input; the deck just stores the number."""
+        self.ratings.append(rating)
 
     def deck_power(self):
-        """Average of all the ratings."""
-        raise NotImplementedError
+        """Average of all the ratings (0 before the first rating)."""
+        if len(self.ratings) > 0:
+            return round(sum(self.ratings) / len(self.ratings), 1)
+        else:
+            return 0
 
 class Spread:
     """a Spread is a named layout with specific positions for one card"""
@@ -212,6 +216,25 @@ def print_drawing(spread, drawing):
     for position in spread.positions:
         print("  " + position + ": " + drawing[position].describe())
 
+def valid_rating(rating):
+    """input() always gives back a string, so check the text, then convert."""
+    return rating.isdigit() and 1 <= int(rating) <= 10
+
+
+def ask_rating():
+    """Keep asking until we get a whole number 1-10, then return it as an int."""
+    while True:
+        answer = input("How powerful was this reading? (1-10): ").strip()
+        if valid_rating(answer):
+            return int(answer)
+        print("Please enter a whole number from 1 to 10.")
+
+
+def rate_reading(deck):
+    deck.update_power(ask_rating())
+    print("Your deck's power is now " + str(deck.deck_power())
+          + " (from " + str(len(deck.ratings)) + " readings).")
+
 def one_player():
     """a personal oracle."""
     username = input("What's your name? ").strip().lower()
@@ -231,9 +254,11 @@ def one_player():
         elif choice == "0":
             print("\nToday's card for " + username + ":")
             print("  " + deck.daily_draw().describe())
+            rate_reading(deck)
         elif choice.isdigit() and 1 <= int(choice) <= len(SPREADS):
             spread = SPREADS[int(choice) - 1]
             print_drawing(spread, spread.draw(deck))
+            rate_reading(deck)
         else:
             print("Pick one of the options above.")
 
